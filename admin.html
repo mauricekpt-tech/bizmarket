@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BizMarket - Admin</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',sans-serif}
+  body{background:#0f172a;color:white;padding:20px}
+  .header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:20px}
+  .logo{font-size:28px;font-weight:900}.logo span{color:#22c55e}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:15px;margin-bottom:20px}
+  .card{background:#1e293b;padding:20px;border-radius:16px}
+  .card small{color:#94a3b8}.card h2{margin:8px 0;font-size:24px}
+  .green{color:#22c55e}.red{color:#ef4444}.blue{color:#3b82f6}.orange{color:#f59e0b}
+  .box{background:#1e293b;padding:20px;border-radius:16px;margin-bottom:15px}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-bottom:1px solid #334155;flex-wrap:wrap;gap:8px}
+  .row:last-child{border:none}
+  input,select{width:100%;padding:12px;margin:8px 0;background:#0f172a;border:1px solid #334155;color:white;border-radius:10px}
+  .btn{padding:12px 16px;border:none;border-radius:10px;font-weight:800;cursor:pointer;color:white}
+  .btn-green{background:#22c55e}.btn-blue{background:#3b82f6}.btn-red{background:#ef4444}.btn-purple{background:#a855f7}
+  .pill{padding:4px 10px;border-radius:20px;font-size:12px;font-weight:700;color:white}
+  .pill-login{background:#3b82f6}.pill-income{background:#22c55e}.pill-expense{background:#ef4444}.pill-invoice{background:#f59e0b}.pill-budget{background:#a855f7}.pill-delete{background:#64748b}
+  .pill-biz{background:#334155;color:#cbd5e1;padding:3px 8px;border-radius:20px;font-size:11px;margin-left:6px}
+  table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px}
+  th{text-align:left;color:#94a3b8;padding:10px 0;border-bottom:1px solid #334155}
+  td{padding:10px 0;border-bottom:1px solid #334155}
+  .search{display:flex;gap:10px}
+  .search input{flex:1}.search select{width:180px}
+  @media(max-width:800px){.cards{grid-template-columns:1fr 1fr}.search{flex-direction:column}.search select{width:100%}body{padding:12px}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">BIZ<span>MARKET</span> <span style="font-size:13px;color:#94a3b8;font-weight:400">ADMIN PANEL</span></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn btn-blue" onclick="location.href='index.html'">← Back to BizMarket</button>
+    <button class="btn btn-red" onclick="clearActivity()">Clear Activity Log</button>
+    <button class="btn btn-green" onclick="exportActivity()">📥 Export Activity CSV</button>
+  </div>
+</div>
+
+<div style="background:#1e293b;padding:15px;border-radius:12px;margin-bottom:20px;display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+  <b>Admin Login:</b>
+  <input id="adminPass" type="password" placeholder="Enter Admin Password" style="max-width:320px;margin:0">
+  <button class="btn btn-green" onclick="adminLogin()" style="margin:0">Unlock Admin</button>
+  <span id="adminStatus" style="color:#f59e0b;font-size:13px">Locked - Enter password to view details</span>
+</div>
+
+<div class="cards">
+  <div class="card"><small>Total Businesses</small><h2 id="totalUsers">0</h2><small>All shops on this device</small></div>
+  <div class="card"><small>Total Activities</small><h2 class="blue" id="totalActivities">0</h2><small>All transactions</small></div>
+  <div class="card"><small>Total Income (All Shops)</small><h2 class="green" id="totalIncome">Ksh 0</h2><small>Sum of all businesses</small></div>
+  <div class="card"><small>Total Expense (All Shops)</small><h2 class="red" id="totalExpense">Ksh 0</h2><small>Sum of all businesses</small></div>
+</div>
+
+<div class="box">
+  <h3>All Businesses Overview</h3>
+  <p style="color:#94a3b8;margin:8px 0;font-size:13px">Every business created on this device. Click a business to filter its transactions below.</p>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+    <button class="btn btn-blue" onclick="selectedBiz='all';render()" style="padding:8px 14px">Show All</button>
+    <span id="bizButtons" style="display:flex;gap:8px;flex-wrap:wrap"></span>
+  </div>
+  <div id="bizOverview"></div>
+</div>
+
+<div class="box">
+  <h3>Activity Log - Every Activity</h3>
+  <p style="color:#94a3b8;margin:8px 0;font-size:13px">Real transactions from all businesses. Newest first.</p>
+  <div class="search">
+    <input id="searchActivity" placeholder="🔍 Search activity... e.g. Flour, Invoice" oninput="render()">
+    <select id="filterType" onchange="render()">
+      <option value="all">All Activities</option>
+      <option value="Income">Income Only</option>
+      <option value="Expense">Expense Only</option>
+      <option value="Invoice">Invoices Only</option>
+    </select>
+  </div>
+  <div id="activityList"><p style="color:#94a3b8;margin-top:15px">No activity yet. Use BizMarket to generate activity.</p></div>
+</div>
+
+<div class="box">
+  <h3>All Transactions</h3>
+  <div id="transList"><p style="color:#94a3b8">No transactions yet.</p></div>
+</div>
+
+<script>
+let ADMIN_PASS = 'Maurice2005.';
+let unlocked = false;
+let selectedBiz = 'all';
+
+function adminLogin(){
+  let p = document.getElementById('adminPass').value;
+  if(p === ADMIN_PASS){
+    unlocked = true;
+    document.getElementById('adminStatus').innerText = '✅ Unlocked - Admin Access Granted';
+    document.getElementById('adminStatus').style.color = '#22c55e';
+    render();
+  } else {
+    alert('Wrong admin password! Try again.');
+  }
+}
+
+// FIXED: Read NEW system + OLD system
+function getAllBusinesses(){
+  let profiles = JSON.parse(localStorage.getItem('bizmarket_profiles') || 'null');
+  let list = [];
+  if(profiles && profiles.list && profiles.list.length > 0){
+    profiles.list.forEach(p => {
+      let d = JSON.parse(localStorage.getItem('bizmarket_data_' + p.id) || '{}');
+      // If no separate data, use profile info
+      list.push({
+        id: p.id,
+        bizName: p.bizName || d.bizName || 'My Business',
+        ownerName: p.ownerName || d.ownerName || 'Boss',
+        currency: p.currency || d.currency || 'Ksh',
+        biz: d.biz || 'retail',
+        budget: d.budget || 50000,
+        income: d.income || 0,
+        expense: d.expense || 0,
+        transactions: d.transactions || [],
+        invCount: d.invCount || 1
+      });
+    });
+  } else {
+    // Fallback for OLD single-business version
+    let old = JSON.parse(localStorage.getItem('bizmarket') || '{}');
+    if(old.bizName || old.transactions){
+      list.push({
+        id: 'old',
+        bizName: old.bizName || 'My Business',
+        ownerName: old.ownerName || 'Boss',
+        currency: old.currency || 'Ksh',
+        biz: old.biz || 'retail',
+        budget: old.budget || 50000,
+        income: old.income || 0,
+        expense: old.expense || 0,
+        transactions: old.transactions || [],
+        invCount: old.invCount || 1
+      });
+    }
+  }
+  return list;
+}
+
+function getActivity(){
+  let businesses = getAllBusinesses();
+  let activities = [];
+  let allTrans = [];
+  businesses.forEach(b => {
+    (b.transactions || []).forEach(t => {
+      let item = {
+        type: t.type === 'income' ? 'Income' : 'Expense',
+        desc: t.desc,
+        amount: t.amount,
+        date: t.date,
+        category: t.category || 'Other',
+        bizName: b.bizName,
+        bizId: b.id,
+        currency: b.currency
+      };
+      activities.push(item);
+      allTrans.push(item);
+    });
+  });
+  // Add stored logs if any (for future use)
+  let logs = JSON.parse(localStorage.getItem('bizmarket_activity') || '[]');
+  logs.forEach(l => {
+    activities.push({type: l.type || 'Login', desc: l.desc || '', amount: l.amount || 0, date: l.date, bizName: l.bizName || '', bizId: l.bizId || '', currency: 'Ksh'});
+  });
+  activities.sort((a,b)=> new Date(b.date) - new Date(a.date));
+  allTrans.sort((a,b)=> new Date(b.date) - new Date(a.date));
+  return {businesses, activities, allTrans};
+}
+
+function clearActivity(){
+  if(!unlocked){ alert('Unlock admin first'); return; }
+  if(!confirm('Clear extra activity log? This will NOT delete transactions.')) return;
+  localStorage.setItem('bizmarket_activity','[]');
+  render();
+}
+
+function exportActivity(){
+  let {activities} = getActivity();
+  let filtered = selectedBiz === 'all' ? activities : activities.filter(a => a.bizId === selectedBiz);
+  if(!filtered.length){ alert('No activity to export'); return; }
+  let csv = "BizMarket Admin - Activity Log\nBusiness,Type,Category,Description,Amount,Date\n";
+  filtered.forEach(a=>{ csv += (a.bizName||'')+","+a.type+","+(a.category||'')+","+a.desc.replace(/,/g,' ')+","+a.amount+","+(a.date||'')+"\n"; });
+  let blob = new Blob([csv],{type:'text/csv'});
+  let a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'BizMarket-Activity-Log.csv';
+  a.click();
+}
+
+function render(){
+  let {businesses, activities, allTrans} = getActivity();
+  let totalIncome = businesses.reduce((s,b)=> s + (b.income||0), 0);
+  let totalExpense = businesses.reduce((s,b)=> s + (b.expense||0), 0);
+  let totalProfit = totalIncome - totalExpense;
+
+  document.getElementById('totalUsers').innerText = businesses.length;
+  document.getElementById('totalActivities').innerText = activities.length;
+  // Use first business currency for totals, or Ksh
+  let mainCurr = businesses.length > 0 ? businesses[0].currency : 'Ksh';
+  document.getElementById('totalIncome').innerText = mainCurr + ' ' + totalIncome.toLocaleString();
+  document.getElementById('totalExpense').innerText = mainCurr + ' ' + totalExpense.toLocaleString();
+
+  // Business buttons
+  document.getElementById('bizButtons').innerHTML = businesses.map(b => {
+    let active = selectedBiz === b.id ? 'background:#22c55e' : 'background:#334155';
+    return `<button class="btn" style="${active};padding:8px 14px" onclick="selectedBiz='${b.id}';render()">${b.bizName}</button>`;
+  }).join('');
+
+  // Business overview - ALL businesses
+  if(businesses.length === 0){
+    document.getElementById('bizOverview').innerHTML = '<p style="color:#94a3b8">No businesses yet. Create one in BizMarket.</p>';
+  } else {
+    document.getElementById('bizOverview').innerHTML = businesses.map(b => {
+      let profit = (b.income||0) - (b.expense||0);
+      let last = (b.transactions||[]).length > 0 ? new Date(b.transactions[0].date).toLocaleString() : '-';
+      return `<div class="row"><span><b>${b.bizName}</b> <span class="pill-biz">${b.biz}</span><br><small style="color:#94a3b8">${b.ownerName} - ${b.currency} ${profit.toLocaleString()} profit - ${(b.transactions||[]).length} trans - Last: ${last}</small></span><span><b style="color:${profit>=0?'#22c55e':'#ef4444'}">${b.currency} ${profit.toLocaleString()}</b><br><small style="color:#94a3b8">Budget: ${b.currency} ${(b.budget||0).toLocaleString()}</small></span></div>`;
+    }).join('') + `<div class="row"><span><b>TOTAL (All Shops)</b></span><span><b style="color:${totalProfit>=0?'#22c55e':'#ef4444'}">${mainCurr} ${totalProfit.toLocaleString()} Net Profit</b></span></div>`;
+  }
+
+  if(!unlocked){
+    document.getElementById('activityList').innerHTML = '<p style="color:#f59e0b;margin-top:15px">🔒 Locked. Enter admin password to see activity details.</p>';
+    document.getElementById('transList').innerHTML = '<p style="color:#f59e0b">🔒 Locked. Enter admin password to see transactions.</p>';
+    return;
+  }
+
+  let q = (document.getElementById('searchActivity').value||'').toLowerCase();
+  let f = document.getElementById('filterType').value;
+  let filtered = activities.filter(a=>{
+    if(selectedBiz !== 'all' && a.bizId !== selectedBiz) return false;
+    if(f !== 'all'){
+      if(f === 'Invoice' && !(a.category === 'Invoice')) return false;
+      if(f !== 'Invoice' && a.type !== f) return false;
+    }
+    if(q && !a.desc.toLowerCase().includes(q) && !(a.bizName||'').toLowerCase().includes(q)) return false;
+    return true;
+  });
+
+  if(!filtered.length){
+    document.getElementById('activityList').innerHTML = '<p style="color:#94a3b8;margin-top:15px">No activity found.</p>';
+  } else {
+    document.getElementById('activityList').innerHTML = filtered.map(a=>{
+      let pillClass = 'pill-login';
+      if(a.type==='Income') pillClass='pill-income';
+      if(a.type==='Expense') pillClass='pill-expense';
+      if(a.category==='Invoice') pillClass='pill-invoice';
+      return `<div class="row"><span><span class="pill ${pillClass}">${a.type}</span> &nbsp; ${a.desc} <span class="pill-biz">${a.bizName}</span> <span class="pill-biz">${a.category||''}</span></span><span><b>${a.amount? ((a.currency||'Ksh')+' '+a.amount.toLocaleString()) : ''}</b> &nbsp; <small style="color:#94a3b8">${a.date? new Date(a.date).toLocaleString() : ''}</small></span></div>`;
+    }).join('');
+  }
+
+  let transFiltered = selectedBiz === 'all' ? allTrans : allTrans.filter(t => t.bizId === selectedBiz);
+  if(!transFiltered.length){
+    document.getElementById('transList').innerHTML = '<p style="color:#94a3b8">No transactions yet.</p>';
+  } else {
+    document.getElementById('transList').innerHTML = `<table><tr><th>Business</th><th>Type</th><th>Description</th><th>Category</th><th>Amount</th><th>Date</th></tr>` + transFiltered.map(t=>`<tr><td>${t.bizName}</td><td>${t.type}</td><td>${t.desc}</td><td>${t.category||''}</td><td style="color:${t.type==='Income'?'#22c55e':'#ef4444'}">${t.currency||'Ksh'} ${t.amount.toLocaleString()}</td><td>${t.date? new Date(t.date).toLocaleString():''}</td></tr>`).join('') + `</table>`;
+  }
+}
+render();
+</script>
+</body>
+</html>
